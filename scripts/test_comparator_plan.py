@@ -78,10 +78,11 @@ class Plan(unittest.TestCase):
     def test_text_only(self):
         self.assertEqual(self.after("README.md"), "")
         self.assertEqual(cp.plan(self.root, "HEAD^"), [])
+        self.assertEqual(self.after("Audit.lean"), "")
 
     def test_build_files_and_unknown_files(self):
-        for path in ("lakefile.toml", "lean-toolchain", "lake-manifest.json", ".github/workflows/ci.yml",
-                     "scripts/verify-comparator.sh", "scripts/comparator-plan.py", "new.txt"):
+        for path in ("lakefile.toml", "lakefile.lean", "New.lean", "lean-toolchain", "lake-manifest.json",
+                     ".github/workflows/ci.yml", "scripts/verify-comparator.sh", "scripts/comparator-plan.py", "new.txt"):
             self.assertEqual(self.after(path), "ABCD", path)
 
     def test_bad_base_is_an_error(self):

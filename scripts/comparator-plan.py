@@ -6,7 +6,7 @@ Usage: scripts/comparator-plan.py [--changed-since <git ref>]
 With no arguments every comparator/*.json is in exactly one shard. With --changed-since, only the
 configurations whose result the commits since <git ref> can change are: the configuration itself,
 its Challenge or Solution module, or any file of this repository those import, directly or not.
-A changed file that is neither Lean source nor listed in UNRELATED selects every configuration.
+A changed file that is in none of the three libraries and not in UNRELATED selects every one.
 """
 import argparse
 import json
@@ -22,9 +22,12 @@ LIBRARIES = {"Challenge", "Solution", "LeanResearchProofs"}
 # Files Comparator never reads. Anything new is checked in full until it is added here.
 UNRELATED = re.compile(
     r"(formalization|sources|third_party|tools)/.*"
-    r"|README\.md|LICENSE|catalog\.toml|Gemfile(\.lock)?|\.gitignore"
+    r"|Audit\.lean|README\.md|LICENSE|catalog\.toml|Gemfile(\.lock)?|\.gitignore"
     r"|scripts/(check-lean-sources\.py|validate-formalization\.rb|test_comparator_plan\.py)"
 )
+# Files that count only through the configurations that reach them. Not every .lean file: a
+# lakefile.lean would control the whole build.
+TRACED = re.compile(r"(Challenge|Solution|LeanResearchProofs)(/.+)?\.lean|comparator/[^/]+\.json")
 # Matches in comments too, which can only select more.
 IMPORT = re.compile(r"\bimport\s+(?:all\s+)?([^\s]+)")
 
@@ -49,10 +52,7 @@ def sources(root: pathlib.Path, config: str) -> set[str]:
 
 
 def affected(root: pathlib.Path, configs: list[str], changed: set[str]) -> list[str]:
-    def by_imports(path: str) -> bool:
-        return path.endswith(".lean") or re.fullmatch(r"comparator/[^/]+\.json", path) is not None
-
-    unknown = sorted(p for p in changed if not by_imports(p) and not UNRELATED.fullmatch(p))
+    unknown = sorted(p for p in changed if not TRACED.fullmatch(p) and not UNRELATED.fullmatch(p))
     if unknown:
         print("checking everything, because of", *unknown, file=sys.stderr)
         return configs
