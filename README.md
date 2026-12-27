@@ -217,8 +217,8 @@ configuration per entry.
    `.lean.txt`.
 4. Regenerate: `python tools/gen_repo.py <harness repo> .`, then `python tools/gen_meta.py .`.
 5. Run the checks below. If the newer toolchain breaks the proof, add an `[[entry.port_fixes]]`.
-6. Open a PR. CI builds everything, audits axioms, runs Comparator on every config and validates
-   the metadata.
+6. Open a PR. CI builds everything, audits axioms, validates the metadata and runs Comparator on
+   the configs the PR can affect. Each push to `main` runs Comparator on every config.
 
 ## Checking it
 

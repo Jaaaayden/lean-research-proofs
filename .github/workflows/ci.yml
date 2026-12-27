@@ -72,14 +72,38 @@ jobs:
           print("axioms ok:", [name for name, _ in found])
           PY
 
+  plan:
+    name: Choose the proofs Comparator checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2  # a pull request's merge commit and its parent on the base branch
+      - name: Test the planner
+        run: python3 scripts/test_comparator_plan.py
+      # Pull requests check what they can affect; pushes to main and manual runs check everything.
+      - name: Plan the shards
+        id: plan
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && '--changed-since=HEAD^1' || '' }}
+        run: |
+          shards=$(python3 scripts/comparator-plan.py $BASE)
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+
   comparator:
-    name: Check each statement against its solution (${{ matrix.shard }})
+    name: Check each statement against its solution (${{ matrix.shard.name }})
+    needs: plan
+    if: needs.plan.outputs.shards != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]  # `of` in the last step is the number of shards
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -97,4 +121,6 @@ jobs:
           sudo apt-get install -y -qq bubblewrap >/dev/null
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Run the toolchain's lake comparator on this shard's configurations
-        run: ./scripts/verify-comparator.sh $(python3 scripts/comparator-shard.py ${{ matrix.shard }} --of 12)
+        env:
+          CONFIGS: ${{ matrix.shard.configs }}
+        run: ./scripts/verify-comparator.sh ${CONFIGS:?no configurations in this shard}
